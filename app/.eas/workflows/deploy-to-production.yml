@@ -1,0 +1,25 @@
+# Every push to main: build the iPad app in the cloud and send it to App Store Connect.
+# There is deliberately no EAS Update (over-the-air) step: expo-updates is not in the app, so
+# nothing is collected and every change goes through App Review (Kids Category).
+name: Build and submit to the App Store
+
+on:
+  push:
+    branches: ['main']
+    paths: ['app/**']
+
+jobs:
+  build_ios:
+    name: Build iOS
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  submit_ios:
+    name: Submit to App Store Connect
+    type: submit
+    needs: [build_ios]
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+      profile: production
