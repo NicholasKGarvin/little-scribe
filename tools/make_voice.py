@@ -23,15 +23,16 @@ OUT = os.path.join(ROOT, 'voice')
 MODEL = os.environ.get('MODEL', 'model')
 VOICE, LANG = 'af_heart', 'en-us'
 
-# letter: (name as read, sound as phonemes, example word)
+# letter: (name as phonemes, sound as phonemes, example word)
+# Names are phonemes, not spellings: Kokoro reads the spelling "ay" as "eye" and "eff" as "E-F-F".
 PH = {
-    'a': ('ay', 'æ', 'apple'), 'b': ('bee', 'bə', 'ball'), 'c': ('see', 'kə', 'cat'), 'd': ('dee', 'də', 'dog'),
-    'e': ('ee', 'ɛ', 'egg'), 'f': ('eff', 'fːː', 'fish'), 'g': ('jee', 'ɡə', 'goat'), 'h': ('aitch', 'hə', 'hat'),
-    'i': ('eye', 'ɪ', 'igloo'), 'j': ('jay', 'ʤə', 'jam'), 'k': ('kay', 'kə', 'kite'), 'l': ('ell', 'lːː', 'leaf'),
-    'm': ('em', 'mːː', 'moon'), 'n': ('en', 'nːː', 'nest'), 'o': ('oh', 'ɑ', 'octopus'), 'p': ('pee', 'pə', 'pig'),
-    'q': ('cue', 'kwə', 'queen'), 'r': ('ar', 'ɹːː', 'rabbit'), 's': ('ess', 'sːː', 'sun'), 't': ('tee', 'tə', 'top'),
-    'u': ('you', 'ʌ', 'umbrella'), 'v': ('vee', 'vːː', 'van'), 'w': ('double you', 'wə', 'web'), 'x': ('ex', 'ks', 'fox'),
-    'y': ('why', 'jə', 'yo-yo'), 'z': ('zee', 'zːː', 'zebra'),
+    'a': ('ˈeɪ', 'æ', 'apple'), 'b': ('bˈiː', 'bə', 'ball'), 'c': ('sˈiː', 'kə', 'cat'), 'd': ('dˈiː', 'də', 'dog'),
+    'e': ('ˈiː', 'ɛ', 'egg'), 'f': ('ˈɛf', 'fːː', 'fish'), 'g': ('dʒˈiː', 'ɡə', 'goat'), 'h': ('ˈeɪtʃ', 'hə', 'hat'),
+    'i': ('ˈaɪ', 'ɪ', 'igloo'), 'j': ('dʒˈeɪ', 'ʤə', 'jam'), 'k': ('kˈeɪ', 'kə', 'kite'), 'l': ('ˈɛl', 'lːː', 'leaf'),
+    'm': ('ˈɛm', 'mːː', 'moon'), 'n': ('ˈɛn', 'nːː', 'nest'), 'o': ('ˈoʊ', 'ɑ', 'octopus'), 'p': ('pˈiː', 'pə', 'pig'),
+    'q': ('kjˈuː', 'kwə', 'queen'), 'r': ('ˈɑːɹ', 'ɹːː', 'rabbit'), 's': ('ˈɛs', 'sːː', 'sun'), 't': ('tˈiː', 'tə', 'top'),
+    'u': ('jˈuː', 'ʌ', 'umbrella'), 'v': ('vˈiː', 'vːː', 'van'), 'w': ('dˈʌbəljˌuː', 'wə', 'web'), 'x': ('ˈɛks', 'ks', 'fox'),
+    'y': ('wˈaɪ', 'jə', 'yo-yo'), 'z': ('zˈiː', 'zːː', 'zebra'),
 }
 NUMW = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 FIXED = {
@@ -41,31 +42,72 @@ FIXED = {
 }
 
 
+# Lines that speech-to-text (Whisper) heard wrongly with the default settings, and the
+# version that checked out: a slower name, a short pause before it, or no "!" after "six".
+TWEAK = {
+    'wrote-upper-l': [('mix', 'You wrote big {N}!', 'ˈɛl', 0.82)],
+    'wrote-upper-x': [('mix', 'You wrote big {N}!', 'ˈɛks', 0.82)],
+    'wrote-lower-b': [('mix', 'You wrote little — {N}!', 'bˈiː', 0.85)],
+    'wrote-lower-u': [('mix', 'You wrote little {N}!', 'jˈuː', 0.82)],
+    'wrote-lower-e': [('mix', 'You wrote little {N}.', 'ˈiː')],
+    'wrote-lower-n': [('mix', 'You wrote little {N}.', 'ˈɛn')],
+    'count-6': [('ph', 'sˈɪks', 0.92)],
+    'intro-num-6': [('ph', 'sˈɪks', 0.92)],
+    'praise-0': [('ph', 'hʊɹˈeɪ!', 0.92)],
+    'praise-3': [('ph', 'sˈupəɹ ɹˈaɪtɪŋ!', 0.92)],
+}
+
+
 def lines():
-    """key -> list of parts; a part is ('text', s) or ('ph', phonemes) or ('gap', seconds)."""
+    """key -> list of parts: ('text', s), ('ph', phonemes), ('gap', seconds),
+    or ('mix', 'text with {N}', name phonemes): the words are phonemized and the name dropped in exactly."""
     out = {k: [('text', v)] for k, v in FIXED.items()}
     for i in range(1, 10):
         out[f'count-{i}'] = [('text', NUMW[i].capitalize() + '!')]
     for l, (name, snd, word) in PH.items():
         for case, big in (('upper', 'Big'), ('lower', 'Little')):
-            out[f'intro-{case}-{l}'] = [('text', f'{big} {name}.'), ('gap', .25), ('text', f'{name.capitalize()} says'),
+            out[f'intro-{case}-{l}'] = [('mix', f'{big} {{N}}.', name), ('gap', .25), ('mix', '{N} says', name),
                                         ('gap', .12), ('ph', snd), ('gap', .3), ('ph', snd), ('gap', .2), ('text', f'like {word}.')]
-            out[f'wrote-{case}-{l}'] = [('text', f'You wrote {big.lower()} {name}!')]
-        out[f'isfor-{l}'] = [('text', f'{name.capitalize()} is for {word}!')]
+            out[f'wrote-{case}-{l}'] = [('mix', f'You wrote {big.lower()} {{N}}!', name)]
+        out[f'isfor-{l}'] = [('mix', f'{{N}} is for {word}!', name)]
     for d in range(10):
         out[f'intro-num-{d}'] = [('text', NUMW[d].capitalize() + '.')]
         out[f'wrote-num-{d}'] = [('text', f'You wrote {NUMW[d]}!')]
+    out.update(TWEAK)
     return out
+
+
+def mix(template, name):
+    """Phonemize the words around {N} and put the letter name's phonemes in its place."""
+    from kokoro_onnx.tokenizer import Tokenizer
+    tok = mix.tok = getattr(mix, 'tok', None) or Tokenizer()
+    out = []
+    for piece in re.split(r'(\{N\}|—)', template):
+        if piece == '{N}':
+            out.append(name)
+        elif piece.strip() == '—':
+            out.append('—')
+        elif re.search(r'[A-Za-z]', piece):
+            out.append(tok.phonemize(piece.strip(), LANG))
+        elif piece.strip():
+            out.append(piece.strip())
+    return re.sub(r' ([.!?,])', r'\1', ' '.join(out))
 
 
 def render(k, parts):
     audio, sr = [], 24000
-    for kind, v in parts:
+    for part in parts:
+        kind, v = part[0], part[1]
+        if kind == 'mix':
+            speed = part[3] if len(part) > 3 else 0.92
+            a, sr = k.create(mix(v, part[2]), voice=VOICE, speed=speed, lang=LANG, is_phonemes=True)
+            audio.append(trim(a, sr))
+            continue
         if kind == 'gap':
             audio.append(np.zeros(int(sr * v), dtype=np.float32))
             continue
         if kind == 'ph':
-            a, sr = k.create(v, voice=VOICE, speed=0.85, lang=LANG, is_phonemes=True)
+            a, sr = k.create(v, voice=VOICE, speed=part[2] if len(part) > 2 else 0.85, lang=LANG, is_phonemes=True)
         else:
             a, sr = k.create(v, voice=VOICE, speed=0.92, lang=LANG)
         audio.append(trim(a, sr))
