@@ -1,0 +1,13 @@
+{
+  "name": "Little Scribe",
+  "short_name": "Little Scribe",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#a8daff",
+  "theme_color": "#a8daff",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
