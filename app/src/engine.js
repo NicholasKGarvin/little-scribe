@@ -143,7 +143,7 @@ const THEMES={
     tap(c,p,si){c.beginPath();c.arc(p[0],p[1],8,0,7);c.fillStyle='#fff';c.fill();c.lineWidth=4;c.strokeStyle=METRO[si%METRO.length];c.stroke();},
     runner(c,p,ang){spriteAt(c,IMG.t_subway,p,44,ang);}},
 
-  lantern:{g:['#26305a','#1d2550','#4b5794'],lines:['rgba(255,255,255,.22)','rgba(255,255,255,.1)'],dot:'#ff6f9f',
+  lantern:{g:['#46538f','#39457c','#aebaf0'],lines:['rgba(255,255,255,.4)','rgba(255,255,255,.18)'],dot:'#ff6f9f',
     ink(c,pts,upto,si,W){
       poly(c,pts,upto);c.lineWidth=2.2;c.strokeStyle='#c9a26b';c.stroke();
       along(pts,upto,17,(p,a,j,k)=>{const s=24*easeBack(k);if(s<=0)return;
@@ -200,6 +200,10 @@ function themeOf(ch){
 }
 let TH=THEMES.classic;
 
+function badgePos(s){ // numbered start badge; nudged before short strokes so it never hides them (e.g. ㅗ)
+  const p=s.pts[0];if(s.dot||s.pts.length*STEP>=55)return p;
+  const a=tangent(s.pts,0);return[p[0]-Math.cos(a)*17,p[1]-Math.sin(a)*17];
+}
 function draw(c,t){
   if(!S.g)return;
   TH=THEMES[ui.theme]||THEMES.classic;
@@ -245,7 +249,8 @@ function draw(c,t){
       const isCur=i===S.si;
       if(isCur&&(!S.dragging||hinting)){const q=(t*1.3)%1;c.beginPath();c.arc(s.pts[0][0],s.pts[0][1],12+q*16,0,7);c.strokeStyle=`rgba(47,191,113,${.6*(1-q)})`;c.lineWidth=3.5;c.stroke();}
       const pop=isCur&&hinting?1+.25*Math.abs(Math.sin(t*14)):1;
-      glossyBall(c,s.pts[0][0],s.pts[0][1],(isCur?12:8)*pop,TH.dot,String(i+1),isCur?1:.55);
+      const bp=badgePos(s);
+      glossyBall(c,bp[0],bp[1],(isCur?12:8)*pop,TH.dot,String(i+1),isCur?1:.55);
     }
     // the ball the child pulls along
     if(!st.dot&&(sp>0||S.dragging)){TH.runner(c,st.pts[sp],tangent(st.pts,sp),t,S.si);}
@@ -379,11 +384,11 @@ export function setStage(n) {
 export function layout(w = S.w, h = S.h) {
   S.w = w; S.h = h;
   if (!S.g || !w || !h) return;
-  const b = S.g.bbox, gw = b.x1 - b.x0, Y0 = b.y0 < 40 ? -30 : 8, Y1 = b.y1 > 110 ? 164 : 122;
+  const b = S.g.bbox, gw = b.x1 - b.x0, Y0 = -30, Y1 = setOf(S.ch) === 'lower' ? 164 : 122;
   S.scale = Math.min(S.h / (Y1 - Y0), S.w / (gw + 150));
   S.ox = S.w / 2 - (b.x0 + gw / 2) * S.scale + S.w * .04;
   S.oy = -Y0 * S.scale + (S.h - (Y1 - Y0) * S.scale) / 2;
-  S.tol = Math.max(14, 36 / S.scale); S.tolStart = S.tol * 1.6;
+  S.tol = Math.max(20, 52 / S.scale); S.tolStart = Math.max(22, Math.min(30, 88 / S.scale));
 }
 
 /* ---------- tracing input (points are in card coordinates) ---------- */
@@ -394,16 +399,16 @@ export function touchDown(id, x, y) {
   if (!canTrace()) return;
   const st = cur(), w = toWorld(x, y);
   if (st.dot) {if (dist(w, st.pts[0]) < S.tolStart * 1.3) completeStroke(); else hint(); return;}
-  if (dist(w, st.pts[S.prog]) < S.tolStart * (S.stage === 3 ? 1.2 : 1)) {S.dragging = true; S.pid = id; S.last = w;}
+  if (st.pts.slice(S.prog, S.prog + 9).some(p => dist(w, p) < S.tolStart * (S.stage === 3 ? 1.2 : 1))) {S.dragging = true; S.pid = id; S.last = w;}
   else hint();
 }
 export function touchMove(id, x, y) {
   if (!S.dragging || id !== S.pid) return;
   const w = toWorld(x, y), n = Math.max(1, Math.ceil(dist(S.last, w) / 2));
-  for (let k = 1; k <= n; k++) {const r = advance(lerp(S.last, w, k / n)); if (r === 'off') {snapBack(); return;} if (r === 'done') {completeStroke(); return;}}
+  for (let k = 1; k <= n; k++) {const r = advance(lerp(S.last, w, k / n)); if (r === 'off') {if (now() / 1000 - S.hintT > 1.2) hint(); break;} if (r === 'done') {completeStroke(); return;}}
   S.last = w;
 }
-export function touchUp(id) {if (!S.dragging || id !== S.pid) return; const st = cur(); if ((st.pts.length - 1 - S.prog) * STEP <= 12) completeStroke(); else snapBack();}
+export function touchUp(id) {if (!S.dragging || id !== S.pid) return; S.dragging = false; const st = cur(); if ((st.pts.length - 1 - S.prog) * STEP <= 12) completeStroke();}
 
 function advance(p) {
   const pts = cur().pts, n = pts.length, win = Math.ceil(28 / STEP), tol = tolNow(); let bi = -1, bd = 1e9;

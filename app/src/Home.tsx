@@ -110,14 +110,14 @@ export default function Home({onGrown}: {onGrown: () => void}) {
 export const refreshHome = refresh;
 
 const st = StyleSheet.create({
-  top: {flexDirection: 'row', alignItems: 'center', gap: 14},
+  top: {flexDirection: 'row', alignItems: 'center', gap: 14, flexWrap: 'wrap'},
   logo: {flexDirection: 'row', alignItems: 'center', gap: 14, marginRight: 'auto', flexShrink: 1},
   logoImg: {width: 72, height: 72, borderRadius: 20, borderWidth: 4, borderColor: '#fff'},
   logoText: {...F, fontSize: 40, color: '#fff', letterSpacing: .5, textShadowColor: '#1f6f71', textShadowOffset: {width: 0, height: 3}, textShadowRadius: 2},
-  tabs: {flexDirection: 'row', gap: 12, backgroundColor: 'rgba(255,255,255,.55)', padding: 8, borderRadius: 48},
-  tab: {minWidth: 120, height: 72, paddingHorizontal: 20, borderRadius: 36, backgroundColor: '#fbfcfe', alignItems: 'center', justifyContent: 'center',
+  tabs: {flexDirection: 'row', gap: 12, flexGrow: 1, flexShrink: 1, flexBasis: 420, maxWidth: 640, backgroundColor: 'rgba(255,255,255,.55)', padding: 8, borderRadius: 48},
+  tab: {flex: 1, height: 72, paddingHorizontal: 10, borderRadius: 36, backgroundColor: '#fbfcfe', alignItems: 'center', justifyContent: 'center',
     shadowColor: '#2e2a45', shadowOpacity: .14, shadowOffset: {width: 0, height: 5}, shadowRadius: 0},
-  tabSmall: {minWidth: 86, height: 60},
+  tabSmall: {height: 60},
   tabOn: {backgroundColor: '#ff9a48', shadowColor: '#d4621c', shadowOpacity: 1, transform: [{scale: 1.06}]},
   tabText: {...F, fontSize: 36, color: '#1f6f71'},
   tile: {borderRadius: 30, backgroundColor: '#fffaf0', borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingTop: 8, paddingBottom: 10,
