@@ -49,7 +49,7 @@ export async function speak(keys, {queue = false} = {}) {
   for (const k of [].concat(keys)) {
     if (t !== tok) return;
     const ko = k.startsWith('ko-');
-    const ok = store.voice === 'heart' && !ko ? await playClip(k) : false;
+    const ok = ko || store.voice === 'heart' ? await playClip(k) : false;
     if (t !== tok) return;
     if (!ok) await deviceSay(line(k), ko ? 'ko' : 'en');
   }

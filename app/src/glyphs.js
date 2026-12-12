@@ -120,6 +120,8 @@ const KO={'ㄱ':['기역','공','b'],'ㄴ':['니은','나뭇잎','l'],'ㄷ':['�
   'ㅂ':['비읍'],'ㅅ':['시옷','사과','a'],'ㅇ':['이응','우산','u'],'ㅈ':['지읒','잼','j'],'ㅊ':['치읓','차','v'],
   'ㅋ':['키읔'],'ㅌ':['티읕','토끼','r'],'ㅍ':['피읖','팽이','t'],'ㅎ':['히읗','해','s'],
   'ㅏ':['아'],'ㅑ':['야'],'ㅓ':['어'],'ㅕ':['여','여우','x'],'ㅗ':['오'],'ㅛ':['요','요요','y'],'ㅜ':['우','우산','u'],'ㅠ':['유'],'ㅡ':['으'],'ㅣ':['이']};
+const KO_SLUG={'ㄱ':'giyeok','ㄴ':'nieun','ㄷ':'digeut','ㄹ':'rieul','ㅁ':'mieum','ㅂ':'bieup','ㅅ':'siot','ㅇ':'ieung','ㅈ':'jieut','ㅊ':'chieut','ㅋ':'kieuk','ㅌ':'tieut','ㅍ':'pieup','ㅎ':'hieut','ㅏ':'a','ㅑ':'ya','ㅓ':'eo','ㅕ':'yeo','ㅗ':'o','ㅛ':'yo','ㅜ':'u','ㅠ':'yu','ㅡ':'eu','ㅣ':'i'};
+export {KO_SLUG};
 SETS.hangul=Object.keys(HANGUL);
 const isKo=ch=>/[ㄱ-ㅣ]/.test(ch);
 const NUMW=['zero','one','two','three','four','five','six','seven','eight','nine'];
@@ -140,15 +142,18 @@ function line(key){
   }
   if((m=key.match(/^wrote-(upper|lower|num)-(.)$/))){ const ch=m[1]==='upper'?m[2].toUpperCase():m[2]; return 'You wrote '+nameOf(ch)+'!'; }
   if((m=key.match(/^count-(\d)$/))) return cap(NUMW[+m[1]])+'!';
-  if((m=key.match(/^ko-intro-(.)$/))){const[n,w]=KO[m[1]];return w?n+'. '+w+'!':n+'.';}
-  if((m=key.match(/^ko-wrote-(.)$/))){const[n,w]=KO[m[1]];return w?n+'! '+w+'!':n+'!';}
+  if((m=key.match(/^ko-(intro|wrote)-(.+)$/))){const j=Object.keys(KO_SLUG).find(k=>KO_SLUG[k]===m[2]);const[n,w]=KO[j];
+    return m[1]==='intro'?(w?n+'. '+w+'!':n+'.'):('잘 썼어요! '+n+'!'+(w?' '+w+'!':''));}
   if((m=key.match(/^isfor-(.)$/))) return cap(PH[m[1]][0])+' is for '+PH[m[1]][2]+'!';
   return FIXED[key]||'';
 }
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const FIXED={watch:'Watch me write it.',trace:'Your turn! Trace it.',solo:'Now write it all by yourself!',
   'praise-0':'Hooray!','praise-1':'You did it!','praise-2':'Amazing!','praise-3':'Super writing!','praise-4':'Wow, great job!','praise-5':'Fantastic!',
-  try:'Hello! I am Little Scribe. Let’s write!'};
+  try:'Hello! I am Little Scribe. Let’s write!',
+  'ko-watch':'잘 봐요. 이렇게 써요.','ko-trace':'이제 따라 써 보세요!','ko-solo':'이제 혼자 써 보세요!',
+  'ko-praise-0':'와, 잘했어요!','ko-praise-1':'잘했어요!','ko-praise-2':'정말 멋져요!','ko-praise-3':'정말 잘 썼어요!',
+  'ko-praise-4':'최고예요!','ko-praise-5':'대단해요!','ko-try':'안녕하세요! 한글을 써 봐요!'};
 
 /* ---------- geometry ---------- */
 const STEP=1.5;

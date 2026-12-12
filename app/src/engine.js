@@ -2,7 +2,7 @@
    browser parts (DOM, WebAudio, pointer events) replaced by plain calls from the React screens. */
 import {Skia} from '@shopify/react-native-skia';
 import {Asset} from 'expo-asset';
-import {GLYPHS, SETS, INK, KO, STEP, setOf, cid, isKo, dist, lerp, getGlyph} from './glyphs';
+import {GLYPHS, SETS, INK, KO, KO_SLUG, STEP, setOf, cid, isKo, dist, lerp, getGlyph} from './glyphs';
 import {IMAGES} from './media';
 import {store, save, starsOf, award} from './store';
 import {sfx, speak, stopVoice} from './sound';
@@ -46,7 +46,7 @@ const DEMO_SPEED = 100;
 const cur = () => S.g && S.g.strokes[S.si];
 const hasWord = ch => isKo(ch) ? !!KO[ch][2] : /[a-z]/i.test(ch);
 export const wordImage = ch => IMAGES['words/word_' + (isKo(ch) ? KO[ch][2] : ch.toLowerCase())];
-const introKey = ch => isKo(ch) ? 'ko-intro-' + ch : 'intro-' + cid(ch);
+const introKey = ch => isKo(ch) ? 'ko-intro-' + KO_SLUG[ch] : 'intro-' + cid(ch);
 /* ---------- particles ---------- */
 const P=[];
 function burst(x,y,n,{kinds=['confetti'],speed=400,up=false,size=10}={}){
@@ -379,7 +379,7 @@ export function setStage(n) {
   S.token++; S.stage = n; S.si = 0; S.prog = 0; S.done = []; S.dragging = false; S.snap = null; S.reward = null; S.busy = false; S.demo = null;
   setUI({stage: n, doneBar: false, party: false, word: ''});
   if (n === 1) {S.demo = {mode: 'wait', t: 0}; owlState('away'); speak([introKey(S.ch)]); const tok = S.token; setTimeout(() => {if (S.stage === 1 && tok === S.token) showWord('show');}, 900);}
-  else {owlState('idle'); speak([n === 2 ? 'trace' : 'solo']);}
+  else {owlState('idle'); speak([isKo(S.ch) ? (n === 2 ? 'ko-trace' : 'ko-solo') : (n === 2 ? 'trace' : 'solo')]);}
 }
 export function layout(w = S.w, h = S.h) {
   S.w = w; S.h = h;
@@ -436,7 +436,7 @@ function stageComplete() {
 function bigReward() {
   const tok = S.token, count = /[0-9]/.test(S.ch) ? +S.ch : -1;
   S.reward = {t: 0, counted: 0, count}; S.partyT = now() / 1000; setUI({party: true}); sfx.fanfare(); owlState('happy');
-  const keys = ['praise-' + Math.floor(Math.random() * 6), isKo(S.ch) ? 'ko-wrote-' + S.ch : 'wrote-' + cid(S.ch)];
+  const keys = isKo(S.ch) ? ['ko-wrote-' + KO_SLUG[S.ch]] : ['praise-' + Math.floor(Math.random() * 6), 'wrote-' + cid(S.ch)];
   if (hasWord(S.ch)) {if (!isKo(S.ch)) keys.push('isfor-' + S.ch.toLowerCase()); setTimeout(() => {if (tok === S.token) showWord('big');}, 700);}
   for (let i = 1; i <= count; i++) keys.push('count-' + i);
   speak(keys);
