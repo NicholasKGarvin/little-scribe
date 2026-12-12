@@ -65,20 +65,29 @@ export async function loadVoices() {
 const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Deranged|Hysterical|Fred|Junior|Ralph|Kathy)\b/;
 export const englishVoices = () => voices.filter(v => /^en[-_]US/i.test(v.language) && !NOVELTY.test(v.name))
   .sort((a, b) => (b.quality === 'Enhanced') - (a.quality === 'Enhanced') || a.name.localeCompare(b.name));
+/* Korean is spoken only by a real Korean voice; with none installed it stays
+   silent rather than being mangled by an English voice. */
+export function koreanVoice() {
+  const vs = voices.filter(v => /^ko/i.test(v.language) && !NOVELTY.test(v.name));
+  return vs.find(v => /Yuna/.test(v.name) && v.quality === 'Enhanced') || vs.find(v => /Yuna/.test(v.name))
+    || vs.find(v => v.quality === 'Enhanced') || vs.find(v => /^ko[-_]KR/i.test(v.language)) || vs[0] || null;
+}
 function pick(lang) {
-  if (lang === 'ko') {
-    const vs = voices.filter(v => /^ko/i.test(v.language));
-    return (vs.find(v => /Yuna/.test(v.name)) || vs.find(v => v.quality === 'Enhanced') || vs[0] || {}).identifier;
-  }
-  const want = store.voice !== 'heart' ? voices.find(v => v.identifier === store.voice) : null;
+  if (lang === 'ko') return (koreanVoice() || {}).identifier;
   const vs = englishVoices();
+  /* only voices still on the grown-ups' list can be picked: a novelty voice
+     saved by an older version falls back to the sensible default */
+  const want = store.voice !== 'heart' ? vs.find(v => v.identifier === store.voice) : null;
   return (want || vs.find(v => v.quality === 'Enhanced') || vs.find(v => /^(Ava|Zoe|Samantha)\b/.test(v.name)) || vs[0] || {}).identifier;
 }
-export function deviceSay(text, lang = 'en') {
+export async function deviceSay(text, lang = 'en') {
+  if (!text) return;
+  if (!voices.length) await loadVoices();
+  const voice = pick(lang);
+  if (lang === 'ko' && !voice) return; /* silent, never the wrong language */
   return new Promise(res => {
-    if (!text) return res();
     const t = setTimeout(res, 7000), done = () => {clearTimeout(t); res();};
-    Speech.speak(text, {language: lang === 'ko' ? 'ko-KR' : 'en-US', voice: pick(lang), rate: lang === 'ko' ? .8 : .9, pitch: 1,
+    Speech.speak(text, {language: lang === 'ko' ? 'ko-KR' : 'en-US', voice, rate: lang === 'ko' ? .8 : .9, pitch: 1,
       onDone: done, onStopped: done, onError: done});
   });
 }

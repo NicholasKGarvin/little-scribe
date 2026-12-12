@@ -3,7 +3,7 @@
 import React, {useMemo, useState, useEffect} from 'react';
 import {View, Text, Pressable, ScrollView, StyleSheet, Linking, useWindowDimensions} from 'react-native';
 import {store, save} from './store';
-import {speak, englishVoices, loadVoices} from './sound';
+import {speak, englishVoices, loadVoices, deviceSay, koreanVoice} from './sound';
 import {restyle, refresh} from './engine';
 
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
@@ -33,7 +33,8 @@ export default function Grown({onClose}: {onClose: () => void}) {
   const {height} = useWindowDimensions();
   const [ok, setOk] = useState(false), [, force] = useState(0), [sure, setSure] = useState(0);
   const [voices, setVoices] = useState(englishVoices());
-  useEffect(() => {loadVoices().then(() => setVoices(englishVoices()));}, []);
+  const [ko, setKo] = useState(koreanVoice());
+  useEffect(() => {loadVoices().then(() => {setVoices(englishVoices()); setKo(koreanVoice());});}, []);
   const set = (k: 'voice' | 'style', v: string) => {(store as any)[k] = v; save(); force(x => x + 1); if (k === 'voice') speak(['try']); else restyle();};
   return (
     <View style={st.modal}>
@@ -47,8 +48,10 @@ export default function Grown({onClose}: {onClose: () => void}) {
                 <Text style={st.optText}>{v.name}</Text>
               </Pressable>
             ))}
-            <View style={st.row}><Pressable style={st.pill} onPress={() => speak(['try'])}><Text style={st.pillText}>▶ Listen</Text></Pressable></View>
-            <Text style={st.small}>Heart is a recorded voice that comes with the app. Korean letters use the iPad's own Korean voice.</Text>
+            <View style={[st.row, {gap: 10}]}><Pressable style={st.pill} onPress={() => speak(['try'])}><Text style={st.pillText}>▶ Listen</Text></Pressable><Pressable style={st.pill} onPress={() => deviceSay('기역. 공!', 'ko')}><Text style={st.pillText}>▶ 한국어</Text></Pressable></View>
+            <Text style={st.small}>{ko
+              ? `Heart is a recorded voice that comes with the app. Korean letters use this iPad's Korean voice (${ko.name}).`
+              : "Heart is a recorded voice that comes with the app. No Korean voice is installed on this iPad, so Korean letters will be silent rather than spoken wrongly. To add one: Settings › Accessibility › Spoken Content › Voices › Korean, then reopen Little Scribe."}</Text>
             <Text style={st.label}>Trace style</Text>
             <View style={[st.row, {flexWrap: 'wrap', gap: 8}]}>
               {STYLES.map(([k, name]) => (

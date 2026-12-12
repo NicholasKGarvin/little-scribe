@@ -228,6 +228,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
     <div class="row">
       <select id="voiceSel" aria-label="Voice"></select>
       <button class="pill" id="voiceTry">▶ Listen</button>
+      <button class="pill" id="koTry" lang="ko" aria-label="Listen to the Korean voice">▶ 한국어</button>
     </div>
     <div class="row"><select id="styleSel" aria-label="Trace style">
       <option value="mix">Trace styles: a different one for each letter</option>
@@ -498,21 +499,54 @@ async function speak(keys,{queue=false}={}){
   }
 }
 let devVoice=null;
-function deviceVoices(){return 'speechSynthesis' in window?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[];}
+/* Apple's novelty and robot voices are never offered to grown-ups (same list as the iPad app) */
+const NOVELTY=/^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Pipe Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Deranged|Hysterical|Fred|Junior|Ralph|Kathy)\b/;
+const allVoices=()=>'speechSynthesis' in window?speechSynthesis.getVoices():[];
+function deviceVoices(){
+  const en=allVoices().filter(v=>/^en/i.test(v.lang)&&!NOVELTY.test(v.name));
+  const us=en.filter(v=>/^en[-_]US/i.test(v.lang));
+  return (us.length?us:en).sort((a,b)=>/Premium|Enhanced/i.test(b.name)-/Premium|Enhanced/i.test(a.name)||a.name.localeCompare(b.name));
+}
 function pickDevice(){
   const vs=deviceVoices(); const want=store.voice&&store.voice!=='heart'?store.voice:null;
-  devVoice=(want&&vs.find(v=>v.name===want))||vs.find(v=>/Premium|Enhanced/i.test(v.name)&&/^en[-_]US/i.test(v.lang))
-    ||vs.find(v=>/^(Ava|Zoe|Flo|Shelley|Sandy)\b/.test(v.name)&&/^en[-_]US/i.test(v.lang))||vs.find(v=>/^en[-_]US/i.test(v.lang))||vs[0]||null;
+  /* a novelty (or vanished) voice saved by an older version falls back to Heart */
+  if(want&&vs.length&&!vs.some(v=>v.name===want)){store.voice='heart';save();}
+  devVoice=(want&&vs.find(v=>v.name===want))||vs.find(v=>/Premium|Enhanced/i.test(v.name))
+    ||vs.find(v=>/^(Ava|Zoe|Flo|Shelley|Sandy|Samantha)\b/.test(v.name))||vs[0]||null;
 }
-if('speechSynthesis' in window){pickDevice();speechSynthesis.onvoiceschanged=()=>{pickDevice();fillVoices();};}
-let koVoice=null;
-function deviceSay(text,lang='en'){
+/* Korean is spoken only by a real Korean voice. With none installed the letter stays
+   silent rather than being mangled by an English voice; grown-ups get told why. */
+function koVoice(){
+  const vs=allVoices().filter(v=>/^ko/i.test(v.lang)&&!NOVELTY.test(v.name));
+  return vs.find(v=>/Yuna/.test(v.name)&&/Premium|Enhanced/i.test(v.name))||vs.find(v=>/Yuna/.test(v.name))
+    ||vs.find(v=>/Premium|Enhanced/i.test(v.name))||vs.find(v=>/^ko[-_]KR/i.test(v.lang))||vs[0]||null;
+}
+function voiceNoteText(){
+  const ko=koVoice();
+  return 'Heart is a recorded voice that comes with the app. '+(ko
+    ?'Korean letters use this device\u2019s Korean voice ('+ko.name.replace(/\s*\(.*\)$/,'')+').'
+    :'No Korean voice is installed on this device, so Korean letters will be silent rather than spoken wrongly. '+
+     'To add one: on iPad, Settings \u203a Accessibility \u203a Spoken Content \u203a Voices \u203a Korean; '+
+     'on a computer, your speech/voice settings \u2014 then reopen Little Scribe.');
+}
+function fillVoiceNote(){const n=document.getElementById('voiceNote');if(n)n.textContent=voiceNoteText();}
+if('speechSynthesis' in window){pickDevice();speechSynthesis.onvoiceschanged=()=>{pickDevice();fillVoices();fillVoiceNote();};}
+/* voice lists load asynchronously in some browsers: wait briefly before giving up */
+function waitVoices(){
+  if(allVoices().length||!('speechSynthesis' in window)) return Promise.resolve();
+  return new Promise(res=>{const t=setTimeout(res,900);
+    speechSynthesis.addEventListener('voiceschanged',()=>{clearTimeout(t);res();},{once:true});});
+}
+async function deviceSay(text,lang='en'){
+  if(!text||!('speechSynthesis' in window)) return;
+  await waitVoices(); pickDevice();
+  const voice=lang==='ko'?koVoice():devVoice;
+  if(!voice){fillVoiceNote();return;} /* silent, never the wrong language */
   return new Promise(res=>{
-    if(!text||!('speechSynthesis' in window)) return res();
     const u=new SpeechSynthesisUtterance(text);
-    if(lang==='ko'){const vs=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));koVoice=koVoice||vs.find(v=>/Yuna/.test(v.name))||vs.find(v=>/Premium|Enhanced/.test(v.name))||vs[0]||null;if(koVoice)u.voice=koVoice;u.lang='ko-KR';u.rate=.8;}
-    else{if(devVoice) u.voice=devVoice; u.lang='en-US'; u.rate=.9;} u.pitch=1;
-    u.onend=u.onerror=()=>res(); speechSynthesis.speak(u); setTimeout(res,6000);
+    u.voice=voice; u.lang=lang==='ko'?'ko-KR':'en-US'; u.rate=lang==='ko'?.8:.9; u.pitch=1;
+    let done=false; const fin=()=>{if(!done){done=true;res();}};
+    u.onend=u.onerror=fin; speechSynthesis.speak(u); setTimeout(fin,6000);
   });
 }
 
@@ -561,10 +595,11 @@ function fillVoices(){
   sel.innerHTML='<option value="heart">Heart (recorded voice)</option>'+deviceVoices().map(v=>`<option value="${v.name.replace(/"/g,'&quot;')}">${v.name} – device voice</option>`).join('');
   sel.value=store.voice; if(sel.selectedIndex<0) sel.value='heart';
 }
-function openGrown(){fillVoices();$('styleSel').value=store.style||'mix';$('clearBtn').textContent='Clear all stars';$('grown').hidden=false;}
+function openGrown(){fillVoices();fillVoiceNote();$('styleSel').value=store.style||'mix';$('clearBtn').textContent='Clear all stars';$('grown').hidden=false;}
 $('voiceSel').onchange=e=>{store.voice=e.target.value;save();pickDevice();speak(['try']);};
 $('styleSel').onchange=e=>{store.style=e.target.value;save();};
 $('voiceTry').onclick=()=>{audio();speak(['try']);};
+$('koTry').onclick=()=>{audio();stopVoice();deviceSay('기역. 공!','ko');};
 $('grownClose').onclick=()=>{$('grown').hidden=true;};
 $('clearBtn').onclick=e=>{
   if(e.target.dataset.sure){store.stars={};save();renderHome();e.target.textContent='Cleared';delete e.target.dataset.sure;}
